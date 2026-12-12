@@ -6,6 +6,7 @@ CLOUD_DATA = "cloud_data"
 # Platforms in this list must support config flows
 PLATFORMS = [
     "binary_sensor",
+    "button",
     "light",
     "number",
     "select",

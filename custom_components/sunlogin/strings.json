@@ -1,5 +1,13 @@
 {
     "entity":{
+        "button": {
+            "refresh_electric":{
+                "name":"Refresh power data"
+            },
+            "refresh_consumes":{
+                "name":"Refresh energy statistics"
+            }
+        },
         "sensor": {
             "power":{
                 "name":"Power"

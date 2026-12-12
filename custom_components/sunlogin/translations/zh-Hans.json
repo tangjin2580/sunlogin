@@ -1,5 +1,13 @@
 {
     "entity":{
+        "button": {
+            "refresh_electric":{
+                "name":"刷新功耗数据"
+            },
+            "refresh_consumes":{
+                "name":"刷新用电统计"
+            }
+        },
         "sensor": {
             "power":{
                 "name":"当前功率"

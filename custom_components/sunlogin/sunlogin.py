@@ -672,6 +672,9 @@ def get_update_manager(hass) -> UpdateManager:
 
 def get_max_retries(hass) -> int:
     entry = config_entries.current_entry.get()
+    # 按钮手动触发时可能不在 config entry 上下文中
+    if entry is None:
+        return DEFAULT_UNAVAILABLE_AFTER_RETRIES
     return entry.options.get(CONF_UNAVAILABLE_AFTER_RETRIES, DEFAULT_UNAVAILABLE_AFTER_RETRIES)
 
 def make_qrcode_base64_v2(r_json):
@@ -1128,8 +1131,7 @@ class SunloginPlug(SunLoginDevice, ABC):
         self.write_ha_state()   
 
     async def async_electric_update(self):
-        # 流量优化：关闭电量轮询（用户不关心电量，仅保留远程操控）
-        return
+        """查询实时功率/电压/电流（供 HA 按钮手动触发；不再参与定时轮询以省流量）。"""
         try:
             resp = await self.api.async_get_electric(self.sn, self.token.access_token)
             _LOGGER.debug(f"{self.name} (api.async_get_electric): {resp.text}")
@@ -1146,8 +1148,7 @@ class SunloginPlug(SunLoginDevice, ABC):
         self.write_ha_state()
 
     async def async_power_consumes_update(self):
-        # 流量优化：关闭电量统计轮询
-        return
+        """查询电量统计（供 HA 按钮手动触发；不再参与定时轮询以省流量）。"""
         try:
             resp = await self.api.async_get_power_consumes(self.sn)
             r_json = resp.json()
@@ -1384,9 +1385,8 @@ class C2(SunloginPlug):
         self.config_flag.append(UPDATE_FLAG_VERSION)
 
         
+        # 省流量：功耗/电量查询不再定时轮询，改由 HA 按钮手动触发（见 button.py）
         update_manager.add_task(f"{self.name}({self.sn[-6:]}) status_update", self.async_status_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) electric_update", self.async_electric_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) power_consumes_update", self.async_power_consumes_update, DEFAULT_POWER_CONSUMES_UPDATE_INTERVAL)
 
         _LOGGER.debug(f"{self.name} async_setup success")
         return True
@@ -1449,9 +1449,8 @@ class P1Pro(SunloginPlug):
         self.config_flag.append(UPDATE_FLAG_VERSION)
 
         
+        # 省流量：功耗/电量查询不再定时轮询，改由 HA 按钮手动触发（见 button.py）
         update_manager.add_task(f"{self.name}({self.sn[-6:]}) status_update", self.async_status_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) electric_update", self.async_electric_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) power_consumes_update", self.async_power_consumes_update, DEFAULT_POWER_CONSUMES_UPDATE_INTERVAL)
 
         _LOGGER.debug(f"{self.name} async_setup success")
         return True
@@ -1514,9 +1513,8 @@ class P4(SunloginPlug):
         self.config_flag.append(UPDATE_FLAG_VERSION)
 
         
+        # 省流量：功耗/电量查询不再定时轮询，改由 HA 按钮手动触发（见 button.py）
         update_manager.add_task(f"{self.name}({self.sn[-6:]}) status_update", self.async_status_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) electric_update", self.async_electric_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) power_consumes_update", self.async_power_consumes_update, DEFAULT_POWER_CONSUMES_UPDATE_INTERVAL)
 
         _LOGGER.debug(f"{self.name} async_setup success")
         return True
@@ -1566,17 +1564,20 @@ class P8(SunloginPlug):
         return get_plug_memos(self.config)
     
     async def async_power_consumes_update(self):
-        # 流量优化：关闭电量统计轮询
-        return
+        """查询 P8 各插孔电量统计（供 HA 按钮手动触发；不再参与定时轮询以省流量）。"""
         for index in range(8+1):
             try:
                 resp = await self.api.async_get_power_consumes(self.sn, index=index)
                 r_json = resp.json()
                 self._status.update(plug_power_consumes_process(r_json, index=index))
-            except: 
-                if self.device.status(DP_REMOTE):
-                    self._available = False
-        
+                self.power_consumes_fail_count = 0
+            except:
+                # 原代码误用 self.device（本类无此属性），改为 self.status
+                if self.status(DP_REMOTE):
+                    if self.power_consumes_fail_count >= get_max_retries(self.hass):
+                        self._available = False
+                    self.power_consumes_fail_count += 1
+
         self.write_ha_state()
     
     async def async_restore_extra_electricity(self):
@@ -1603,9 +1604,8 @@ class P8(SunloginPlug):
         self.config_flag.append(UPDATE_FLAG_VERSION)
         
         
+        # 省流量：功耗/电量查询不再定时轮询，改由 HA 按钮手动触发（见 button.py）
         update_manager.add_task(f"{self.name}({self.sn[-6:]}) status_update", self.async_status_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) electric_update", self.async_electric_update, self.update_interval)
-        update_manager.add_task(f"{self.name}({self.sn[-6:]}) power_consumes_update", self.async_power_consumes_update, DEFAULT_POWER_CONSUMES_UPDATE_INTERVAL)
 
         _LOGGER.debug(f"{self.name} async_setup success")
         return True

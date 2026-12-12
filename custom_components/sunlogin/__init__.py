@@ -221,12 +221,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry):
         config[SL_DEVICES].append(device)
 
     if ha_version >= 202408:
-        await hass.config_entries.async_forward_entry_setups(entry, ['switch','sensor'])
+        await hass.config_entries.async_forward_entry_setups(entry, ['switch','sensor','button'])
     else:
         await asyncio.gather(
             *[
                 hass.config_entries.async_forward_entry_setup(entry, platform)
-                for platform in ['switch','sensor']
+                for platform in ['switch','sensor','button']
             ]
         )
 
@@ -269,7 +269,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await asyncio.gather(
             *[
                 hass.config_entries.async_forward_entry_unload(entry, component)
-                for component in ['switch','sensor']
+                for component in ['switch','sensor','button']
             ]
         )
     )
